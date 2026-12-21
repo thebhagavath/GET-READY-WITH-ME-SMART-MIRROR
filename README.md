@@ -2,8 +2,8 @@
 
 A smart wardrobe mirror built on ESP32 hardware. A 7-inch touchscreen display shows live sensor readings from the wardrobe and lets the user control LEDs, the display backlight and a servo-driven wardrobe mechanism — with spoken "Opening" / "Closing" voice feedback.
 
-Capstone project – Computer Engineering Technology, Seneca Polytechnic (2026)
-Team: Bhagavath Krishna, Gregory
+**Capstone project** – Computer Engineering Technology, Seneca Polytechnic (2026)  
+**Team:** Bhagavath Krishna, Gregory
 
 ---
 
@@ -20,6 +20,7 @@ Team: Bhagavath Krishna, Gregory
 - **Touchscreen controls** – automatic LED mode, manual red / green / blue LEDs, display backlight on/off, and servo toggle
 - **Voice feedback** – plays "Opening" / "Closing" audio clips over I2S when the servo moves
 - **Wireless link** – the display connects over Wi-Fi to a FireBeetle ESP32 controller and talks to it through a small HTTP API, with an optional wired UART mode
+- **RFID clothing scanning** – scan tagged clothing items with an RFID reader
 - **Custom UI** – glass-style dashboard with Wardrobe and Sensors tabs, drawn directly on the RGB panel
 - **Connection status** – shows whether the sensor board is online and greys out controls when it isn't
 
@@ -35,7 +36,7 @@ Team: Bhagavath Krishna, Gregory
 | Servo motor | Opens / closes the wardrobe |
 | RGB LEDs | Wardrobe lighting |
 | I2S speaker / amplifier | Voice feedback |
-| RFID reader *(in progress)* | Clothing scanning |
+| RFID reader | Clothing scanning |
 
 ---
 
@@ -83,7 +84,7 @@ The CrowPanel polls the FireBeetle every 700 ms:
 
 ## What I'd improve next
 
-- Finish the RFID reader setup so clothing items can be scanned and tracked
+- Keep a history of scanned clothing items
 - Outfit suggestions based on temperature and humidity
 - Move Wi-Fi settings into a separate config file
 
