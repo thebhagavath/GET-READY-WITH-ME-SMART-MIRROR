@@ -1,0 +1,156 @@
+<!-- GRWM web dashboard. Stored in the FireBeetle's flash and opened at http://192.168.4.1 -->
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GRWM Smart Wardrobe</title>
+<!-- Page styling (glass-style cards and switches). -->
+<style>
+  :root { color-scheme: light; font: 16px system-ui, sans-serif; color: #30203d; background: #f7f5fc; }
+  body { box-sizing: border-box; margin: 0 auto; max-width: 1100px; min-height: 100vh; padding: 25px clamp(16px, 4vw, 42px) 40px;
+    background: radial-gradient(ellipse at 12% 10%, #eadcfa 0, transparent 43%), radial-gradient(ellipse at 90% 35%, #dde7fc 0, transparent 48%); }
+  h1 { text-align: center; font-size: clamp(1.85rem, 5vw, 3.1rem); letter-spacing: -.045em; margin: 0; }
+  h2, legend { font-size: 1.35rem; font-weight: 750; margin: 16px 0 12px; }
+  #status { text-align: center; color: #57416b; min-height: 1.5em; margin: 8px 0 22px; }
+  #status::before { content: ''; display: inline-block; width: .7em; height: .7em; margin-right: .55em; border-radius: 50%; background: #a47826; }
+  #status[data-online="true"]::before { background: #198544; }
+  dl { margin: 0 0 20px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+  dl div, fieldset, label { border: 1px solid #fff; border-radius: 15px; background: #ffffff73; box-shadow: 0 7px 20px #4d397419, inset 0 1px 1px #fff; backdrop-filter: blur(16px); }
+  dl div { padding: 14px 16px; }
+  dt { color: #4e3a5d; font-weight: 650; }
+  dd { margin: 4px 0 0; font-size: clamp(1.15rem, 3vw, 1.85rem); color: #6425a3; font-weight: 780; overflow-wrap: anywhere; }
+  fieldset { margin: 0; padding: 0 15px 15px; min-width: 0; }
+  fieldset > small { display: block; margin: 0 0 10px; color: #57416b; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; }
+  label { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 46px; padding: 0 12px; font-weight: 650; cursor: pointer; }
+  label:has(input:disabled) { cursor: default; }
+  .name { display: flex; align-items: center; gap: 9px; }
+  .led { width: 10px; height: 10px; border-radius: 50%; flex: none; }
+  .blue { background: #1978e6; } .green { background: #16914a; } .red { background: #e3354e; }
+  input { position: absolute; opacity: 0; }
+  .switch { position: relative; display: inline-flex; align-items: center; justify-content: end; box-sizing: border-box; min-width: 68px; height: 29px; border-radius: 20px; padding: 0 8px; background: #ded9e7; color: #39234b; font-size: .72rem; }
+  .switch::before { content: ''; position: absolute; left: 4px; top: 4px; width: 21px; height: 21px; border-radius: 50%; background: white; box-shadow: 0 2px 5px #43285d38; }
+  input:checked + .switch { justify-content: start; background: #7540b3; color: white; }
+  input:checked + .switch::before { left: auto; right: 4px; }
+  input:focus-visible + .switch, button:focus-visible { outline: 3px solid #542083; outline-offset: 3px; }
+  input:disabled + .switch, button:disabled { opacity: .65; }
+  button { min-height: 46px; border: 1px solid #fff; border-radius: 15px; background: #dec6f8; color: #351548; font: inherit; font-weight: 750; cursor: pointer; }
+  @media(max-width: 600px) { dl { grid-template-columns: repeat(2,minmax(0,1fr)); } .grid { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<h1>GRWM Smart Wardrobe</h1>
+<p id="status" role="status">Connecting to FireBeetle…</p>
+<h2>Live readings and outputs</h2>
+<!-- Live reading tiles. -->
+<dl>
+  <div><dt>Ambient light</dt><dd id="lux">—</dd></div>
+  <div><dt>Distance</dt><dd id="distance">—</dd></div>
+  <div><dt>Temperature</dt><dd id="temperature">—</dd></div>
+  <div><dt>Humidity</dt><dd id="humidity">—</dd></div>
+  <div><dt>Gesture</dt><dd id="gesture">—</dd></div>
+  <div><dt>Servo command</dt><dd id="servo">—</dd></div>
+</dl>
+<!-- Control switches. Locked until the FireBeetle answers. -->
+<fieldset id="controls" disabled>
+  <legend>Wardrobe controls</legend>
+  <small>Turn off automatic mode to switch the LEDs manually.</small>
+  <div class="grid">
+    <label><span class="name">Automatic LED mode</span><input type="checkbox" id="automatic"><span class="switch" id="automaticStatus" aria-hidden="true">OFF</span></label>
+    <label><span class="name"><i class="led red" aria-hidden="true"></i>Red LED</span><input type="checkbox" id="red"><span class="switch" id="redStatus" aria-hidden="true">OFF</span></label>
+    <label><span class="name"><i class="led blue" aria-hidden="true"></i>Blue LED</span><input type="checkbox" id="blue"><span class="switch" id="blueStatus" aria-hidden="true">OFF</span></label>
+    <label><span class="name">CrowPanel backlight</span><input type="checkbox" id="screen"><span class="switch" id="screenStatus" aria-hidden="true">OFF</span></label>
+    <label><span class="name"><i class="led green" aria-hidden="true"></i>Green LED</span><input type="checkbox" id="green"><span class="switch" id="greenStatus" aria-hidden="true">OFF</span></label>
+    <button id="move" type="button">Toggle servo</button>
+  </div>
+</fieldset>
+<!-- Dashboard logic. -->
+<script>
+  const el = id => document.getElementById(id);
+  const leds = ['blue', 'green', 'red'];
+  const switches = ['automatic', ...leds, 'screen'];
+  const reading = (value, unit, decimals) =>
+    value === null ? 'Unavailable' : value.toFixed(decimals) + ' ' + unit;
+  let commandPending = false;
+  let revision = 0;
+  // Show the latest state from the FireBeetle on the page.
+  function render(state) {
+    el('lux').textContent = reading(state.lux, 'lux', 1);
+    el('distance').textContent = reading(state.distance, 'mm', 0);
+    el('temperature').textContent = reading(state.temperature, '°C', 1);
+    el('humidity').textContent = reading(state.humidity, '%', 1);
+    el('gesture').textContent = state.gesture === null ? 'Unavailable' :
+      state.gesture ? 'Swipe detected' : 'None';
+    el('servo').textContent = state.servo === null ? 'Unavailable' :
+      state.servo ? 'Move' : 'Return';
+    for (const id of switches) {
+      el(id).checked = state[id];
+      el(id + 'Status').textContent = state[id] ? 'ON' : 'OFF';
+    }
+    for (const id of leds) {
+      el(id).disabled = state.automatic;
+    }
+    el('move').disabled = state.servo === null;
+    el('controls').disabled = false;
+    el('status').dataset.online = 'true';
+  }
+  // Send a request with a 4 second timeout.
+  async function request(path, options = {}) {
+    const abort = new AbortController();
+    const timeout = setTimeout(() => abort.abort(), 4000);
+    try {
+      const response = await fetch(path, {...options, signal: abort.signal, cache: 'no-store'});
+      if (!response.ok) throw new Error(await response.text());
+      return await response.json();
+    } finally {
+      clearTimeout(timeout);
+    }
+  }
+  // Ask the FireBeetle for new data every 700 ms.
+  async function poll() {
+    const startedAt = revision;
+    try {
+      if (!commandPending) {
+        const state = await request('/api/state');
+        if (startedAt === revision && !commandPending) {
+          render(state);
+          el('status').textContent = 'Connected to FireBeetle';
+        }
+      }
+    } catch {
+      if (startedAt === revision && !commandPending) {
+        el('controls').disabled = true;
+        el('status').dataset.online = 'false';
+        el('status').textContent = 'Reconnecting. Check the GRWM-Wardrobe Wi-Fi connection.';
+      }
+    } finally {
+      setTimeout(poll, 700);
+    }
+  }
+  // Send a switch or button change to the FireBeetle.
+  async function send(control, value) {
+    if (commandPending) return;
+    revision += 1;
+    commandPending = true;
+    el('controls').disabled = true;
+    try {
+      render(await request('/api/control', {
+        method: 'POST',
+        body: new URLSearchParams({control, value})
+      }));
+      el('status').textContent = 'Connected to FireBeetle';
+    } catch {
+      el('status').textContent = 'Command confirmation failed. Refreshing wardrobe status…';
+    } finally {
+      commandPending = false;
+    }
+  }
+  for (const id of switches) {
+    el(id).addEventListener('change', event => send(id, event.target.checked ? '1' : '0'));
+  }
+  el('move').addEventListener('click', () => send('servo', '1'));
+  poll();
+</script>
+</body>
+</html>
